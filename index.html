@@ -74,7 +74,8 @@ label.campo{display:flex;flex-direction:column;gap:4px;font-size:15px;color:var(
 select.campo,input.campo2{min-height:48px;border-radius:12px;border:1px solid #3A4650;background:#111820;padding:8px 10px;font-size:17px;color:var(--texto)}
 #estado-motor{font-size:14px;color:var(--suave);padding:0 16px 8px}
 svg text{font-family:-apple-system,system-ui,sans-serif}
-#dibujo{width:100%;max-width:404px}
+#dibujo{width:100%;max-width:404px;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#dibujo.arrastrando{cursor:grabbing}
 /* iPad (Dr., 12-12-2026: «adáptala para el iPad»). Mismos tamaños de letra que en el iPhone (regla: nada de
    multiplicadores globales de fuente); en pantallas anchas cambia solo la maquetación: contenido centrado con
    ancho máximo, pacientes y ficha en dos columnas, y en la Incisión el dibujo a la izquierda y los controles a la
@@ -126,7 +127,7 @@ svg text{font-family:-apple-system,system-ui,sans-serif}
       <div class="suave">Calcular con datos tecleados (sin pacientes).</div>
       <button id="ir-manual" class="btn">Cálculo con datos tecleados</button>
     </div>
-    <div class="suave" style="padding:0 4px">Versión 13-12-2026 11:13. Los datos de pacientes solo se descifran en este teléfono y solo mientras la app está abierta.</div>
+    <div class="suave" style="padding:0 4px">Versión 13-12-2026 12:00 (vista fija y arrastre). Los datos de pacientes solo se descifran en este teléfono y solo mientras la app está abierta.</div>
   </div>
 </section>
 
@@ -164,6 +165,7 @@ svg text{font-family:-apple-system,system-ui,sans-serif}
     <span><span style="color:var(--turquesa)">■</span> equivalente ±0,25 D</span>
     <span><span style="color:var(--rosa)">■</span> fronteriza 0,50 D</span>
     <span><span style="color:#64748B">■</span> silla</span>
+    <span>✋ arrastre herida, paracentesis y silla</span>
   </div>
   </div>
   <div class="cuerpo" style="gap:10px">
@@ -524,7 +526,7 @@ function pintarPanel() {
   const c = S.prueba[S.pac.id], r = S.res, panel = $("panel-modo");
   if (S.modo === "rec") {
     const rec = r.recomendada;
-    panel.innerHTML = `<div class="suave">Recomendada por el cálculo: ${dec(rec.anchura_mm, 1)} mm a ${dec(rec.grados, 0)}° · residual ${dec(rec.residual_3m_D)} D.${r.eleccion_ficha ? " La ficha tenía otra elegida: al confirmar se vuelve a la recomendada." : ""}</div>`;
+    panel.innerHTML = `<div class="suave">Recomendada por el cálculo: ${dec(rec.anchura_mm, 1)} mm a ${dec(rec.grados, 0)}° · residual ${dec(rec.residual_3m_D)} D.${r.eleccion_ficha ? " La ficha tenía otra elegida: al confirmar se vuelve a la recomendada." : ""} Arrastrar la herida o la paracentesis en el dibujo pasa a «A medida».</div>`;
     return;
   }
   if (S.modo === "alt") {
@@ -561,8 +563,10 @@ function pintarPanel() {
      ${ajuste("g", "Posición", dec(e.grados, 0) + "°", "Menos grados", "Más grados")}
      ${ajuste("a", "Anchura", dec(e.anchura_mm, 1) + " mm", "Reducir anchura", "Aumentar anchura")}
      ${ajuste("d", "Al limbo", (dist > 0 ? "+" : "") + dec(dist) + " mm", "Hacia esclera", "Hacia córnea clara")}
-     <button id="occi" class="btn" style="min-height:56px">${e.occi ? "Con opuesta ✓" : "Sin opuesta"}</button></div>
-     <div class="suave">Posición en pasos de 5°; anchura de ${dec(amin, 1)} a ${dec(amax, 1)} mm; al limbo: − escleral, + córnea clara.</div>`;
+     <button id="occi" class="btn" style="min-height:56px">${e.occi ? "Con opuesta ✓" : "Sin opuesta"}</button>
+     ${ajuste("p", "Paracentesis", dec(r.paracentesis.grados, 0) + "°" + (typeof e.paracentesis_grados === "number" ? " ✋" : " auto"), "Menos grados", "Más grados")}
+     <button id="pc-auto" class="btn" style="min-height:56px" ${typeof e.paracentesis_grados === "number" ? "" : "disabled"}>Paracentesis automática</button></div>
+     <div class="suave">✋ Arrastre en el dibujo la herida, la paracentesis y la silla (pasos de 5°). Anchura de ${dec(amin, 1)} a ${dec(amax, 1)} mm; al limbo: − escleral, + córnea clara.</div>`;
   const cambia = f => () => { f(); recalcular(); };
   $("g-").onclick = cambia(() => e.grados = (e.grados - 5 + 360) % 360);
   $("g+").onclick = cambia(() => e.grados = (e.grados + 5) % 360);
@@ -571,12 +575,18 @@ function pintarPanel() {
   $("d-").onclick = cambia(() => e.distancia_limbo_mm = Math.max(dmin, Math.round(((e.distancia_limbo_mm ?? 0) - dpaso) * 100) / 100));
   $("d+").onclick = cambia(() => e.distancia_limbo_mm = Math.min(dmax, Math.round(((e.distancia_limbo_mm ?? 0) + dpaso) * 100) / 100));
   $("occi").onclick = cambia(() => e.occi = !e.occi);
+  const pcG = () => typeof e.paracentesis_grados === "number" ? e.paracentesis_grados : r.paracentesis.grados;
+  $("p-").onclick = cambia(() => e.paracentesis_grados = (Math.round(pcG() / 5) * 5 - 5 + 360) % 360);
+  $("p+").onclick = cambia(() => e.paracentesis_grados = (Math.round(pcG() / 5) * 5 + 5) % 360);
+  $("pc-auto").onclick = cambia(() => delete e.paracentesis_grados);
 }
 
-// Dibujo vista del cirujano desde la silla (mismas reglas que incisiones/diagrama.py: la silla queda abajo; grados
-// TABO; NASAL/TEMPORAL se invierten entre ojos). SVG propio para no cargar matplotlib en el teléfono.
+// Dibujo de la córnea con orientación FIJA (Dr., 13-12-2026): siempre como desde la silla a 90° (superior abajo); la
+// silla NO gira la vista: en el quirófano se mueve el cirujano con su silla, y el dibujo solo muestra el icono de la
+// silla en la posición elegida. Grados TABO; NASAL/TEMPORAL se invierten entre ojos. SVG propio (sin matplotlib).
+const GIRO = 180, DC = 200, DR = 140;            // giro fijo (= 270 − 90), centro y radio del limbo en el SVG
 function dibujar(r, ojo) {
-  const C = 200, R = 140, giro = (270 - r.silla + 360) % 360;
+  const C = DC, R = DR, giro = GIRO;
   const pt = (g, rr) => { const a = (g + giro) * Math.PI / 180; return [C + rr * Math.cos(a), C - rr * Math.sin(a)]; };
   const arco = (g1, g2, rr) => {
     const [x1, y1] = pt(g1, rr), [x2, y2] = pt(g2, rr), grande = ((g2 - g1 + 360) % 360) > 180 ? 1 : 0;
@@ -584,7 +594,7 @@ function dibujar(r, ojo) {
   };
   const medio = mm => (mm / (11.5 / 2)) * 180 / Math.PI / 2;
   const rInc = dist => R + 6 - (dist || 0) * 14;
-  let s = `<svg viewBox="0 0 400 420" width="100%" role="img" aria-label="Córnea del ${ojo === "OD" ? "ojo derecho" : "ojo izquierdo"} vista por el cirujano desde la silla a ${dec(r.silla, 0)} grados: incisión principal a ${dec(r.planificada.grados, 0)} grados">`;
+  let s = `<svg viewBox="-20 -20 440 458" width="100%" role="img" aria-label="Córnea del ${ojo === "OD" ? "ojo derecho" : "ojo izquierdo"} con orientación fija (superior abajo) y silla del cirujano a ${dec(r.silla, 0)} grados: incisión principal a ${dec(r.planificada.grados, 0)} grados">`;
   s += `<circle cx="${C}" cy="${C}" r="${R}" fill="#16202A" stroke="#C8D1DA" stroke-width="2"/>`;
   s += `<circle cx="${C}" cy="${C}" r="55" fill="none" stroke="#2F3B47" stroke-width="1.5" stroke-dasharray="4 5"/>`;
   for (const [a, b] of r.dibujo.sectores || []) s += `<path d="${arco(a, b, R + 22)}" fill="none" stroke="#1F3B2C" stroke-width="10"/>`;
@@ -612,11 +622,113 @@ function dibujar(r, ojo) {
   const pc = r.paracentesis, mp = medio(Math.max(pc.anchura_mm, 0.6));
   s += `<path d="${arco(pc.grados - mp, pc.grados + mp, R + 2)}" fill="none" stroke="#F2F4F6" stroke-width="9" stroke-linecap="round"/>`;
   { const [x, y] = pt(pc.grados, R - 24); s += `<text x="${x.toFixed(1)}" y="${(y + 4).toFixed(1)}" text-anchor="middle" font-size="12" fill="#F2F4F6">PC ${dec(pc.grados, 0)}°</text>`; }
-  // la silla, siempre abajo, con su ángulo (Dr., 10-12-2026 00:34)
-  s += `<path d="${arco(r.silla - 9, r.silla + 9, R + 52)}" fill="none" stroke="#64748B" stroke-width="10" stroke-linecap="round"/>`;
-  s += `<text x="${C}" y="412" text-anchor="middle" font-size="15" font-weight="700" fill="#C8D1DA">SILLA ${dec(r.silla, 0)}°${(S.prueba[S.pac?.id] || {}).silla === undefined && !(S.pac?.incision_datos || {}).silla_grados ? " (propuesta)" : ""}</text>`;
+  // icono de la silla del cirujano (vista cenital: asiento y respaldo hacia fuera) en su posición; la vista no gira
+  { const [x, y] = pt(r.silla, R + 52), rot = -((r.silla + giro) % 360);
+    s += `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${rot.toFixed(1)}) scale(1.3)" aria-label="Silla del cirujano">
+      <circle r="22" fill="transparent"/>
+      <rect x="-10" y="-11" width="18" height="22" rx="5" fill="#475569" stroke="#C8D1DA" stroke-width="1.5"/>
+      <rect x="8" y="-14" width="6" height="28" rx="3" fill="#64748B" stroke="#C8D1DA" stroke-width="1.5"/>
+      <rect x="-8" y="-15" width="13" height="4" rx="2" fill="#64748B"/><rect x="-8" y="11" width="13" height="4" rx="2" fill="#64748B"/></g>`; }
+  s += `<text x="${C}" y="430" text-anchor="middle" font-size="15" font-weight="700" fill="#C8D1DA">SILLA ${dec(r.silla, 0)}°${(S.prueba[S.pac?.id] || {}).silla === undefined && !(S.pac?.incision_datos || {}).silla_grados ? " (propuesta)" : ""}</text>`;
   return s + "</svg>";
 }
+
+// ------------------------------------------------------------------ arrastre en el dibujo (Dr., 13-12-2026)
+// Se arrastran la herida principal, la paracentesis y la silla (dedo o ratón). Arrastrar la herida o la paracentesis
+// pasa a «A medida» (la paracentesis colocada a mano va en eleccion.paracentesis_grados, como en la app del PC);
+// la silla se mueve en cualquier modo. Pasos de 5°. Mientras se arrastra solo se redibuja; al soltar, se recalcula.
+const ARR = {tipo: null, g: null, g0: null};
+const medioDib = mm => (mm / (11.5 / 2)) * 180 / Math.PI / 2;
+const difAng = (a, b) => Math.abs(((a - b) % 360 + 540) % 360 - 180);
+function polarDe(cx, cy) {                 // punto de pantalla → [grados TABO, radio] en el SVG
+  const svg = $("dibujo").querySelector("svg");
+  if (!svg) return null;
+  const q = svg.createSVGPoint(); q.x = cx; q.y = cy;
+  const m = svg.getScreenCTM(); if (!m) return null;
+  const v = q.matrixTransform(m.inverse()), dx = v.x - DC, dy = DC - v.y;
+  return [((Math.atan2(dy, dx) * 180 / Math.PI - GIRO) % 360 + 360) % 360, Math.hypot(dx, dy)];
+}
+function objetivoEn(g, rr) {               // ¿qué hay bajo el dedo? (tolerancias generosas para el guante)
+  const r = S.res; if (!r) return null;
+  const pl = r.planificada, pc = r.paracentesis, opc = [];
+  const rI = DR + 6 - (pl.distancia_limbo_mm || 0) * 14;
+  opc.push(["herida", difAng(g, pl.grados) / (medioDib(pl.anchura_mm) + 10) + Math.abs(rr - rI) / 30]);
+  opc.push(["pc", difAng(g, pc.grados) / 12 + Math.abs(rr - (DR + 2)) / 30]);
+  opc.push(["silla", difAng(g, r.silla) / 14 + Math.abs(rr - (DR + 50)) / 30]);
+  opc.sort((a, b) => a[1] - b[1]);
+  return opc[0][1] <= 2 ? opc[0][0] : null;
+}
+function vistaPrevia() {
+  const r = JSON.parse(JSON.stringify(S.res)), c = S.prueba[S.pac.id] || {};
+  if (ARR.tipo === "herida") {
+    const d = ARR.g - r.planificada.grados;
+    r.planificada.grados = ARR.g; r.elegida = true;
+    if (r.planificada.occi_grados !== null && r.planificada.occi_grados !== undefined)
+      r.planificada.occi_grados = (r.planificada.occi_grados + d + 360) % 360;
+    if (!(c.eleccion && typeof c.eleccion.paracentesis_grados === "number"))
+      r.paracentesis.grados = (r.paracentesis.grados + d + 360) % 360;
+  } else if (ARR.tipo === "pc") r.paracentesis.grados = ARR.g;
+  else if (ARR.tipo === "silla") r.silla = ARR.g;
+  $("dibujo").innerHTML = dibujar(r, S.pac.ojo);
+  const nom = {herida: "Herida principal", pc: "Paracentesis", silla: "Silla"}[ARR.tipo];
+  $("in-rotulo").textContent = `✋ ${nom}: ${dec(ARR.g, 0)}°`;
+}
+function asegurarEleccion() {              // pasar a «A medida» partiendo de la incisión que se ve
+  const c = S.prueba[S.pac.id];
+  if (!c.eleccion) {
+    const pl = S.res.planificada;
+    c.eleccion = {grados: pl.grados, anchura_mm: pl.anchura_mm, occi: pl.occi_grados !== null && pl.occi_grados !== undefined,
+                  distancia_limbo_mm: pl.distancia_limbo_mm};
+  }
+  S.modo = "med";
+  return c.eleccion;
+}
+function arrInicio(cx, cy) {
+  if (!S.res || !S.pac) return false;
+  const p = polarDe(cx, cy); if (!p) return false;
+  const tipo = objetivoEn(p[0], p[1]); if (!tipo) return false;
+  ARR.tipo = tipo;
+  ARR.g0 = tipo === "herida" ? S.res.planificada.grados : tipo === "pc" ? S.res.paracentesis.grados : S.res.silla;
+  ARR.g = ARR.g0;
+  $("dibujo").classList.add("arrastrando");
+  return true;
+}
+function arrMover(cx, cy) {
+  if (!ARR.tipo) return;
+  const p = polarDe(cx, cy); if (!p) return;
+  const g = (Math.round(p[0] / 5) * 5) % 360;
+  if (g !== ARR.g) { ARR.g = g; vistaPrevia(); }
+}
+function arrFin() {
+  if (!ARR.tipo) return;
+  const tipo = ARR.tipo, g = ARR.g, movido = difAng(g, ARR.g0) > 0.5;
+  ARR.tipo = null; $("dibujo").classList.remove("arrastrando");
+  if (!movido) { pintarIncision(); return; }
+  if (tipo === "silla") S.prueba[S.pac.id].silla = g;
+  else if (tipo === "herida") asegurarEleccion().grados = g;
+  else asegurarEleccion().paracentesis_grados = g;
+  recalcular();
+}
+(() => {
+  const z = $("dibujo");
+  // Los touchmove/touchend van SIEMPRE al elemento que se tocó, aunque el redibujo lo saque del documento (y entonces
+  // ya no suben a #dibujo): por eso se escuchan en ese mismo elemento mientras dura el arrastre.
+  z.addEventListener("touchstart", e => {
+    if (e.touches.length !== 1 || ARR.tipo) return;
+    const t = e.touches[0];
+    if (!arrInicio(t.clientX, t.clientY)) return;               // no se tocó un elemento: la página se desplaza
+    e.preventDefault();
+    const nodo = e.target;
+    const mover = ev => { ev.preventDefault(); const u = ev.touches[0]; if (u) arrMover(u.clientX, u.clientY); };
+    const fin = () => { nodo.removeEventListener("touchmove", mover); nodo.removeEventListener("touchend", fin);
+                        nodo.removeEventListener("touchcancel", fin); arrFin(); };
+    nodo.addEventListener("touchmove", mover, {passive: false});
+    nodo.addEventListener("touchend", fin); nodo.addEventListener("touchcancel", fin);
+  }, {passive: false});
+  z.addEventListener("mousedown", e => { if (arrInicio(e.clientX, e.clientY)) e.preventDefault(); });
+  window.addEventListener("mousemove", e => { if (ARR.tipo) arrMover(e.clientX, e.clientY); });
+  window.addEventListener("mouseup", () => arrFin());
+})();
 
 // ------------------------------------------------------------------ 4 · Detalle
 function pintarDetalle() {
