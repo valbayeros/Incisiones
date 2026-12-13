@@ -82,6 +82,35 @@ svg text{font-family:-apple-system,system-ui,sans-serif}
    multiplicadores globales de fuente); en pantallas anchas cambia solo la maquetación: contenido centrado con
    ancho máximo, pacientes y ficha en dos columnas, y en la Incisión el dibujo a la izquierda y los controles a la
    derecha. iPad vertical ≥ 744 px (mini), horizontal ≥ 1024 px. */
+/* Simulación animada de la cirugía en el dibujo (Dr., 13-12-2026): los instrumentos entran por su incisión y
+   pivotan en ella (transform-origin = punto de la incisión en coordenadas locales) */
+@keyframes an-entra{from{transform:translateX(130px);opacity:0}to{transform:none;opacity:1}}
+@keyframes an-vibra{from{transform:translateX(0)}to{transform:translateX(4px)}}
+@keyframes an-traza{from{stroke-dashoffset:421}to{stroke-dashoffset:0}}
+@keyframes an-crece{from{transform:scale(0);opacity:0}to{transform:scale(1);opacity:1}}
+@keyframes an-ancho{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes an-alto{from{transform:scaleY(.1)}to{transform:scaleY(1)}}
+@keyframes an-gira{from{transform:rotate(-16deg)}to{transform:rotate(12deg)}}
+@keyframes an-barre{from{transform:rotate(-20deg)}to{transform:rotate(20deg)}}
+@keyframes an-pivota{from{transform:rotate(-7deg)}to{transform:rotate(7deg)}}
+@keyframes an-apaga{from{opacity:.85}to{opacity:.08}}
+@keyframes an-aparece{from{opacity:0}to{opacity:1}}
+@keyframes an-gota{0%{transform:translate(0,0);opacity:1}100%{transform:translate(-18px,10px);opacity:0}}
+@keyframes an-salta{0%{transform:scale(0)}70%{transform:scale(1.15)}100%{transform:scale(1)}}
+.an-entra{animation:an-entra 1.2s ease-out both}.an-vibra{animation:an-vibra .12s linear infinite alternate}
+.an-traza{stroke-dasharray:421;animation:an-traza 2.4s ease-in-out both}
+.an-crece{transform-origin:200px 200px;animation:an-crece 2.2s ease-out both}
+.an-surco{animation:an-ancho 2.6s ease-in-out both}
+.an-gapv{transform-origin:200px 200px;animation:an-ancho 1.6s ease-out 1s both}
+.an-gaph{transform-origin:200px 200px;animation:an-alto 1.6s ease-out 1.8s both}
+.an-gira{animation:an-gira 1.6s ease-in-out .9s infinite alternate}.an-barre{animation:an-barre 1.4s ease-in-out 1s infinite alternate}
+.an-piv{animation:an-pivota 2s ease-in-out 1.2s infinite alternate}
+.an-apaga{animation:an-apaga 3.2s ease-in 1s both}.an-aparece{animation:an-aparece 1.2s ease-out both}
+.an-d1{animation-delay:.4s}.an-d2{animation-delay:1.1s}.an-d3{animation-delay:1.8s}
+.an-gota{animation:an-gota 1s ease-in infinite}.an-despliega{transform-origin:300px 200px;animation:an-crece 2s ease-out 1s both}
+.an-salta{transform-origin:200px 200px;animation:an-salta 1s ease-out .3s both}
+#sim .seg button{min-height:44px;font-size:13px;padding:0 2px}
+@media (prefers-reduced-motion: reduce){#dibujo *{animation:none!important}}
 @media (min-width:700px){
   .barra,#estado-motor,.pant>*{width:100%;max-width:1100px;margin-left:auto;margin-right:auto}
   #ses-lista{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start}
@@ -129,7 +158,7 @@ svg text{font-family:-apple-system,system-ui,sans-serif}
       <div class="suave">Calcular con datos tecleados (sin pacientes).</div>
       <button id="ir-manual" class="btn">Cálculo con datos tecleados</button>
     </div>
-    <div class="suave" style="padding:0 4px">Versión 13-12-2026 15:30 (pestaña «Personalizada»). Los datos de pacientes solo se descifran en este teléfono y solo mientras la app está abierta.</div>
+    <div class="suave" style="padding:0 4px">Versión 13-12-2026 16:30 (simulación animada de la cirugía). Los datos de pacientes solo se descifran en este teléfono y solo mientras la app está abierta.</div>
   </div>
 </section>
 
@@ -169,6 +198,7 @@ svg text{font-family:-apple-system,system-ui,sans-serif}
     <span><span style="color:#8E949A">■</span> zona permitida</span>
     <span>👆 arrastre herida, paracentesis y silla</span>
   </div>
+  <div id="sim" style="display:flex;flex-direction:column;gap:6px;padding:8px 12px 0"></div>
   </div>
   <div class="cuerpo" style="gap:10px">
     <div class="cifras">
@@ -472,7 +502,7 @@ $("ir-incision").onclick = () => {
   const p = S.pac;
   if (!S.prueba[p.id]) S.prueba[p.id] = S.cambios[p.id] ? JSON.parse(JSON.stringify(S.cambios[p.id])) : {};
   const c = S.prueba[p.id];
-  S.modo = "rec";
+  S.modo = "rec"; SIM.on = false;
   recalcular();
   ir("incision");
 };
@@ -490,6 +520,7 @@ function pintarIncision() {
   $("in-titulo").innerHTML = `Incisión · ${esc(p.apellidos)} · ${ojo}`;
   $("in-sub").textContent = `Pantalla 1 de 2 · ${[p.lente.modelo, p.lente.potencia].filter(Boolean).join(" ") || p.lente.tipo || ""}`;
   $("dibujo").innerHTML = dibujar(r, p.ojo);
+  pintarSim();
   $("in-rotulo").textContent = `${r.elegida ? "" : "★ "}${dec(pl.anchura_mm, 1)} mm · ${dec(pl.grados, 0)}° (hora ${pl.hora}) · ${pl.nombre}`
     + (pl.occi_grados !== null && pl.occi_grados !== undefined ? ` · opuesta ${dec(pl.occi_grados, 0)}°` : "");
   $("c-act").textContent = `${dec(r.dibujo.act_D)} D`;
@@ -618,17 +649,35 @@ function dibujar(r, ojo) {
     s += `<path d="${fib}" fill="none" stroke="#E4EDF6" stroke-width=".7" opacity=".55"/><path d="${fib2}" fill="none" stroke="#56718F" stroke-width=".7" opacity=".45"/>`;
     s += `<circle cx="${C}" cy="${C}" r="${(rP + 8).toFixed(1)}" fill="none" stroke="#6E8AAA" stroke-width="2.5" opacity=".5"/>`;    // collarete
     s += `<circle cx="${C}" cy="${C}" r="${rP.toFixed(1)}" fill="url(#reflejo)" stroke="#6A5A55" stroke-width="1.5"/>`;  // pupila
-    s += `<circle cx="${C}" cy="${C}" r="${(3.3 * mm).toFixed(1)}" fill="url(#nucleo)"/>`;                                 // núcleo
-    s += `<circle cx="${C}" cy="${C}" r="${rX.toFixed(1)}" fill="none" stroke="#FBE1CC" stroke-width="1.4" opacity=".85"/>`; // rrexis
+    // sin simulación: el ojo con el surco hecho (paso 5); con simulación, cada capa en su paso (SIM.paso 1–10)
+    const sim = SIM.on, n = SIM.paso, ver = cond => !sim || cond;
+    if (ver(n <= 5)) s += `<circle cx="${C}" cy="${C}" r="${(3.3 * mm).toFixed(1)}" fill="url(#nucleo)"/>`;             // núcleo
+    if (sim && n === 6) s += `<g transform="rotate(${ang.toFixed(1)} ${C} ${C})"><circle cx="${C}" cy="${C}" r="${(3.1 * mm).toFixed(1)}" fill="url(#nucleo)"/>
+      <rect class="an-gaph" x="${C - 80}" y="${C - 9}" width="160" height="18" fill="#EE9F6C"/><rect class="an-gapv" x="${C - 9}" y="${C - 80}" width="18" height="160" fill="#EE9F6C"/></g>`;   // chop
+    if (sim && n === 7) s += `<circle class="an-apaga" cx="${C}" cy="${C}" r="83" fill="none" stroke="#F8E3D0" stroke-width="24" stroke-dasharray="46 16"/>`; // corteza
+    if (ver(n >= 4)) s += `<circle ${sim && n === 4 ? 'class="an-traza" ' : ""}cx="${C}" cy="${C}" r="${rX.toFixed(1)}" fill="none" stroke="#FBE1CC" stroke-width="1.4" opacity=".85"/>`; // rrexis
     const lS = 2.4 * mm, aS = 0.7 * mm;                                                                                   // surco
     let man = "";
     for (let k = 0; k < 6; k++) man += `<ellipse cx="${(C - lS * .8 + az() * lS * 1.6).toFixed(1)}" cy="${(C + (az() - .5) * aS).toFixed(1)}" rx="${(2 + az() * 3).toFixed(1)}" ry="${(1.5 + az() * 2).toFixed(1)}" fill="#4A230F" opacity=".55"/>`;
-    s += `<g transform="rotate(${ang.toFixed(1)} ${C} ${C})"><rect x="${(C - lS).toFixed(1)}" y="${(C - aS).toFixed(1)}" width="${(2 * lS).toFixed(1)}" height="${(2 * aS).toFixed(1)}" rx="${(aS * .8).toFixed(1)}"
-      fill="url(#surco)" stroke="#5A2C14" stroke-width="1"/>${man}</g>`;
+    if (ver(n === 5)) s += `<g transform="rotate(${ang.toFixed(1)} ${C} ${C})"><g ${sim ? `class="an-surco" style="transform-origin:${(C + lS).toFixed(1)}px ${C}px"` : ""}><rect x="${(C - lS).toFixed(1)}" y="${(C - aS).toFixed(1)}" width="${(2 * lS).toFixed(1)}" height="${(2 * aS).toFixed(1)}" rx="${(aS * .8).toFixed(1)}"
+      fill="url(#surco)" stroke="#5A2C14" stroke-width="1"/>${man}</g></g>`;
+    if (sim && (n === 3 || n === 8)) s += `<circle class="an-crece" cx="${C}" cy="${C}" r="${R - 18}" fill="#A7DBFF" fill-opacity=".25"/>`; // viscoelástico
+    if (sim && n >= 8) {                       // LIO: hápticas ocultas bajo el iris (recortada a la pupila)
+      const hapt = `<path d="M${C + 45} ${C - 57} C ${C + 100} ${C - 80}, ${C + 130} ${C - 10}, ${C + 90} ${C + 45}" fill="none" stroke="#D7E6F3" stroke-width="3" stroke-linecap="round"/>`;
+      const hapt2 = `<path d="M${C - 45} ${C + 57} C ${C - 100} ${C + 80}, ${C - 130} ${C + 10}, ${C - 90} ${C - 45}" fill="none" stroke="#D7E6F3" stroke-width="3" stroke-linecap="round"/>`;
+      s += `<defs><clipPath id="pupila"><circle cx="${C}" cy="${C}" r="${(rP - 1).toFixed(1)}"/></clipPath></defs><g clip-path="url(#pupila)"><g transform="rotate(${ang.toFixed(1)} ${C} ${C})">`
+        + (n === 8 ? `<g transform="translate(46 0)"><g class="an-despliega"><circle cx="${C}" cy="${C}" r="66" fill="#FFFFFF" fill-opacity=".14" stroke="#E9F1F8" stroke-width="1.8"/>${hapt2}</g></g>`
+                   : `<circle cx="${C}" cy="${C}" r="${(3 * mm).toFixed(1)}" fill="#FFFFFF" fill-opacity=".14" stroke="#E9F1F8" stroke-width="1.8"/>${hapt}${hapt2}`)
+        + `</g></g>`;
+    }
+    if (sim && n === 10) s += `<g class="an-salta"><circle cx="${C}" cy="${C}" r="${(3 * mm).toFixed(1)}" fill="#F5B84B" fill-opacity=".18"/>
+      <circle cx="${C - 24}" cy="${C - 17}" r="8" fill="#F5B84B"/><circle cx="${C + 24}" cy="${C - 17}" r="8" fill="#F5B84B"/>
+      <path d="M${C - 34} ${C + 14} Q${C} ${C + 52} ${C + 34} ${C + 14}" fill="none" stroke="#F5B84B" stroke-width="7" stroke-linecap="round"/></g>`;  // carita feliz
     s += `<path d="M${C - 62} ${C - 92} q30 -16 62 -14" fill="none" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round" opacity=".35"/>
       <path d="M${C - 72} ${C - 76} q22 -12 46 -12" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" opacity=".28"/>`; } // reflejo corneal
   // instrumentos: punta de faco por la herida principal (punta en el extremo distal del surco) y chopper por la
   // paracentesis; se dibujan bajo las zonas y las incisiones para que estas sigan viéndose, y acaban antes de los rótulos de grados
+  if (!SIM.on) {
   { const g = r.planificada.grados, rot = -((g + giro) % 360), fin = R + 34;
     s += `<g transform="translate(${C} ${C}) rotate(${rot.toFixed(1)})" opacity=".95">
       <rect x="${(1.0 * mm).toFixed(1)}" y="${(-0.8 * mm).toFixed(1)}" width="${(fin - 1.0 * mm).toFixed(1)}" height="${(1.6 * mm).toFixed(1)}" rx="${(0.5 * mm).toFixed(1)}" fill="url(#funda)" stroke="#8C99A6" stroke-width="1"/>
@@ -641,9 +690,33 @@ function dibujar(r, ojo) {
     s += `<path d="${d}" fill="none" stroke="#2E3742" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" opacity=".85"/>
       <path d="${d}" fill="none" stroke="#B9C1C9" stroke-width="7.2" stroke-linecap="round" stroke-linejoin="round"/>
       <path d="${d}" fill="none" stroke="#F3F6F9" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" opacity=".8"/>`; }
+  } else {                                   // simulación: el instrumento de cada paso entra por su incisión y pivota en ella
+    const sp = SIM.paso, pl0 = r.planificada, fin = R + 34, rH = rInc(pl0.distancia_limbo_mm);
+    const rotH = -((pl0.grados + giro) % 360), rotP = -((r.paracentesis.grados + giro) % 360);
+    const plata = d => `<path d="${d}" fill="none" stroke="#2E3742" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="#C7CED5" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>`;
+    let h = "";
+    if (sp === 2) h = `<g class="an-entra"><polygon points="${rH - 16},0 ${rH + 18},-16 ${fin},-16 ${fin},16 ${rH + 18},16" fill="url(#metal)" stroke="#6B7783" stroke-width="1"/></g>`;
+    if (sp === 3) h = `<g class="an-entra">${plata(`M${fin} 0 L40 0`)}<circle cx="34" cy="0" r="12" fill="#A7DBFF" opacity=".6"/></g>`;
+    if (sp === 4) h = `<g class="an-entra"><g class="an-gira" style="transform-origin:${rH}px 0">${plata(`M${fin} 0 L76 -8 l-8 -12`)}<path d="M60 -32 Q 84 -16 64 10 Z" fill="#FBE1CC" opacity=".55"/></g></g>`;
+    if (sp === 5 || sp === 6) h = `<g class="an-entra"><g class="an-piv" style="transform-origin:${rH}px 0"><g class="an-vibra">
+      <rect x="${(1.0 * mm).toFixed(1)}" y="${(-0.8 * mm).toFixed(1)}" width="${(fin - 1.0 * mm).toFixed(1)}" height="${(1.6 * mm).toFixed(1)}" rx="${(0.5 * mm).toFixed(1)}" fill="url(#funda)" stroke="#8C99A6" stroke-width="1"/>
+      <rect x="${(-1.2 * mm).toFixed(1)}" y="${(-0.42 * mm).toFixed(1)}" width="${(2.4 * mm).toFixed(1)}" height="${(0.84 * mm).toFixed(1)}" rx="2" fill="url(#metal)" stroke="#6B7783" stroke-width="1"/>
+      <ellipse cx="${(-1.2 * mm).toFixed(1)}" cy="0" rx="${(0.18 * mm).toFixed(1)}" ry="${(0.4 * mm).toFixed(1)}" fill="#4A5560"/></g></g></g>`;
+    if (sp === 7) h = `<g class="an-entra"><g class="an-barre" style="transform-origin:${rH}px 0"><rect x="40" y="-9" width="${fin - 40}" height="18" rx="6" fill="url(#metal)" stroke="#6B7783" stroke-width="1"/><circle cx="54" cy="-3" r="3.2" fill="#4A5560"/></g></g>`;
+    if (sp === 8) h = `<g class="an-entra"><polygon points="${rH - 24},-8 ${rH + 12},-20 ${fin},-20 ${fin},20 ${rH + 12},20 ${rH - 24},8" fill="#EAF3FB" fill-opacity=".92" stroke="#8C99A6" stroke-width="1.2"/></g>`;
+    if (sp === 9) h = `<g class="an-entra">${plata(`M${fin} 0 L${rH + 4} 0`)}<circle class="an-gota" cx="${rH - 4}" cy="-6" r="4" fill="#A7DBFF"/><circle class="an-gota an-d1" cx="${rH - 10}" cy="8" r="3" fill="#A7DBFF"/></g>`;
+    if (h) s += `<g transform="translate(${C} ${C}) rotate(${rotH.toFixed(1)})">${h}</g>`;
+    if (sp === 6) { const d = `M${fin} 0 L${(1.3 * mm).toFixed(1)} 0 l0 ${(0.7 * mm).toFixed(1)}`;           // chopper por la paracentesis
+      s += `<g transform="translate(${C} ${C}) rotate(${rotP.toFixed(1)})"><g class="an-entra"><g class="an-piv" style="transform-origin:${R + 2}px 0">
+        <path d="${d}" fill="none" stroke="#2E3742" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" opacity=".85"/>
+        <path d="${d}" fill="none" stroke="#B9C1C9" stroke-width="7.2" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="${d}" fill="none" stroke="#F3F6F9" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" opacity=".8"/></g></g></g>`; }
+  }
   for (const [a, b] of r.dibujo.sectores || []) s += `<path d="${arco(a, b, R + 22)}" fill="none" stroke="#8E949A" stroke-width="10"/>`;   // zona permitida (gris, Dr. 13-12-2026)
   for (const [a, b] of r.dibujo.fronteriza || []) s += `<path d="${arco(a - 1, b + 1, R + 10)}" fill="none" stroke="#F29CB8" stroke-width="7" opacity=".85"/>`;
   for (const [a, b] of r.dibujo.equivalente || []) s += `<path d="${arco(a - 1, b + 1, R + 10)}" fill="none" stroke="#4FD1C5" stroke-width="7"/>`;
+  if (SIM.on) [0, 180, 90].forEach((g, k) => { const [x1, y1] = pt(g, R - 7), [x2, y2] = pt(g, R + 7);   // marcas de tinta en el limbo
+    s += `<line ${SIM.paso === 1 ? `class="an-aparece an-d${k + 1}" ` : ""}x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="#8B5CF6" stroke-width="8" stroke-linecap="round"/>`; });
   for (let g = 0; g < 360; g += 30) { if (Math.abs(((g - r.silla + 540) % 360) - 180) < 14) continue;   // bajo la silla, no
     const [x, y] = pt(g, R + 40); s += `<text x="${x.toFixed(1)}" y="${(y + 5).toFixed(1)}" text-anchor="middle" font-size="13" fill="#7B8794">${g}°</text>`; }
   const izq = ojo === "OD" ? ["NASAL", "TEMPORAL"] : ["TEMPORAL", "NASAL"];
@@ -660,6 +733,7 @@ function dibujar(r, ojo) {
     s += `<path d="${arco(rec.grados - m, rec.grados + m, rInc(rec.distancia_limbo_mm))}" fill="none" stroke="#FF6B5B" stroke-width="12" stroke-dasharray="4 4" opacity=".8"/>`;
   }
   const m = medio(pl.anchura_mm);
+  const inc0 = s.length, conHeridas = !SIM.on || SIM.paso >= 2;
   s += `<path d="${arco(pl.grados - m, pl.grados + m, rInc(pl.distancia_limbo_mm))}" fill="none" stroke="#0F1419" stroke-width="18" stroke-linecap="round" opacity=".7"/>`;
   s += `<path d="${arco(pl.grados - m, pl.grados + m, rInc(pl.distancia_limbo_mm))}" fill="none" stroke="#F5B84B" stroke-width="14" stroke-linecap="round"/>`;
   if (pl.occi_grados !== null && pl.occi_grados !== undefined)
@@ -669,6 +743,10 @@ function dibujar(r, ojo) {
   s += `<path d="${arco(pc.grados - mp, pc.grados + mp, R + 2)}" fill="none" stroke="#0F1419" stroke-width="13" stroke-linecap="round" opacity=".7"/>`;
   s += `<path d="${arco(pc.grados - mp, pc.grados + mp, R + 2)}" fill="none" stroke="#F2F4F6" stroke-width="9" stroke-linecap="round"/>`;
   { const [x, y] = pt(pc.grados, R - 24); s += `<text x="${x.toFixed(1)}" y="${(y + 4).toFixed(1)}" text-anchor="middle" font-size="12" fill="#F2F4F6" stroke="#0F1419" stroke-width="3" paint-order="stroke">PC ${dec(pc.grados, 0)}°</text>`; }
+  if (!conHeridas) s = s.slice(0, inc0);                                       // paso 1: aún sin incisiones
+  else if (SIM.on && SIM.paso === 2) s = s.slice(0, inc0) + `<g class="an-aparece">${s.slice(inc0)}</g>`;
+  if (SIM.on && SIM.paso === 9) { const [xh, yh] = pt(pl.grados, rInc(pl.distancia_limbo_mm)), [xp, yp] = pt(pc.grados, R + 2);   // hidratación estromal
+    s += `<g class="an-aparece an-d2"><circle cx="${xh.toFixed(1)}" cy="${yh.toFixed(1)}" r="18" fill="#FFFFFF" opacity=".5"/><circle cx="${xp.toFixed(1)}" cy="${yp.toFixed(1)}" r="12" fill="#FFFFFF" opacity=".5"/></g>`; }
   // icono de la silla del cirujano (vista cenital: asiento y respaldo hacia fuera) en su posición; la vista no gira
   { const [x, y] = pt(r.silla, R + 52), rot = -((r.silla + giro) % 360);
     s += `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${rot.toFixed(1)}) scale(1.3)" aria-label="Silla del cirujano">
@@ -679,6 +757,56 @@ function dibujar(r, ojo) {
   s += `<text x="${C}" y="430" text-anchor="middle" font-size="15" font-weight="700" fill="#C8D1DA">SILLA ${dec(r.silla, 0)}°${(S.prueba[S.pac?.id] || {}).silla === undefined && !(S.pac?.incision_datos || {}).silla_grados ? " (propuesta)" : ""}</text>`;
   return s + "</svg>";
 }
+
+// ------------------------------------------------------------------ simulación animada de la cirugía (Dr., 13-12-2026)
+// Diez pasos sobre la geometría del paciente (herida, distancia al limbo, paracentesis, silla). Avanza sola cada 4,5 s;
+// tocar un paso o ‹ › la pausa. Solo dibujo: no cambia el cálculo ni lo que se guarda. El arrastre sigue funcionando.
+const SIM = {on: false, paso: 1, play: true};
+function pasosSim() {
+  const r = S.res, pl = r.planificada, pc = r.paracentesis, dl = pl.distancia_limbo_mm ?? 0;
+  return [["Marcado", "Marcado", "Marcas de tinta en el limbo a 0°, 90° y 180°."],
+    ["Incisiones", "Incis.", `Herida principal de ${dec(pl.anchura_mm, 1)} mm a ${dec(pl.grados, 0)}° (${dl > 0 ? "+" : ""}${dec(dl)} mm del limbo) y paracentesis a ${dec(pc.grados, 0)}°.`],
+    ["Viscoelástico", "Visco", "Cámara anterior rellena de viscoelástico por la herida principal."],
+    ["Capsulorrexis", "Rexis", "Capsulorrexis continua circular de 5,5 mm; el cistotomo pivota en la herida."],
+    ["Surco", "Surco", "Surco central con la faco en el meridiano de la herida."],
+    ["Chop", "Chop", `Chop con el chopper por la paracentesis (${dec(pc.grados, 0)}°): núcleo en cuadrantes.`],
+    ["Corteza", "Corteza", "Irrigación-aspiración de la corteza residual."],
+    ["Inyección de LIO", "LIO", "LIO inyectada en el saco: la háptica se despliega bajo el iris."],
+    ["Hidratación de incisiones", "Hidrat.", "Hidratación estromal de la herida y la paracentesis; Seidel negativo."],
+    ["Final", "Final", "LIO centrada en el saco. ¡Cirugía completada!"]];
+}
+function redibujarSim() {
+  if (!S.res || !S.pac || ARR.tipo) return;
+  $("dibujo").innerHTML = dibujar(S.res, S.pac.ojo);
+  pintarSim();
+}
+function pintarSim() {
+  const z = $("sim"); if (!z) return;
+  if (!SIM.on) {
+    z.innerHTML = `<button id="sim-on" class="btn">▶ Simular la cirugía</button>`;
+    $("sim-on").onclick = () => { SIM.on = true; SIM.paso = 1; SIM.play = true; redibujarSim(); };
+    return;
+  }
+  const P = pasosSim(), [nom, , desc] = P[SIM.paso - 1];
+  z.innerHTML = `<div style="text-align:center;font-size:16px;font-weight:700;color:var(--ambar)">Paso ${SIM.paso} de 10 · ${esc(nom)}</div>
+    <div class="suave" style="text-align:center;min-height:40px">${esc(desc)}</div>
+    <div class="seg" style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr))">${P.map((x, i) =>
+      `<button data-p="${i + 1}" class="${i + 1 === SIM.paso ? "si" : ""}" aria-label="${esc(x[0])}">${esc(x[1])}</button>`).join("")}</div>
+    <div style="display:grid;grid-template-columns:1fr 1.4fr 1fr 1fr;gap:6px">
+      <button id="sim-ant" class="btn" aria-label="Paso anterior">‹</button>
+      <button id="sim-play" class="btn ambar">${SIM.play ? "❚❚ Pausa" : "▶ Animar"}</button>
+      <button id="sim-sig" class="btn" aria-label="Paso siguiente">›</button>
+      <button id="sim-off" class="btn" aria-label="Salir de la simulación">✕</button></div>`;
+  const ir = k => { SIM.paso = Math.min(10, Math.max(1, k)); SIM.play = false; redibujarSim(); };
+  z.querySelectorAll("button[data-p]").forEach(b => b.onclick = () => ir(Number(b.dataset.p)));
+  $("sim-ant").onclick = () => ir(SIM.paso - 1);
+  $("sim-sig").onclick = () => ir(SIM.paso + 1);
+  $("sim-play").onclick = () => { SIM.play = !SIM.play; pintarSim(); };
+  $("sim-off").onclick = () => { SIM.on = false; redibujarSim(); };
+}
+setInterval(() => {
+  if (SIM.on && SIM.play && !ARR.tipo && $("p-incision").classList.contains("activa")) { SIM.paso = SIM.paso % 10 + 1; redibujarSim(); }
+}, 4500);
 
 // ------------------------------------------------------------------ arrastre en el dibujo (Dr., 13-12-2026)
 // Se arrastran la herida principal, la paracentesis y la silla (dedo o ratón). Arrastrar la herida o la paracentesis
@@ -906,7 +1034,7 @@ $("m-calc").onclick = () => {
   S.pac = {id: 0, historia: "—", apellidos: "Datos tecleados", nombre: "", ojo: $("m-ojo").value, cirugia: "Faco",
            lleva_lente: true, hora: "", lente: {tipo: $("m-tipo").value, modelo: "", potencia: ""},
            incision_datos: {k1, k2, eje_k1: eje}, lio_nombres: {}};
-  S.prueba[0] = {}; S.modo = "rec";
+  S.prueba[0] = {}; S.modo = "rec"; SIM.on = false;
   recalcular();
   ir("incision");
 };
