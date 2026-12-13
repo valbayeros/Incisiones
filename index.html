@@ -127,7 +127,7 @@ svg text{font-family:-apple-system,system-ui,sans-serif}
       <div class="suave">Calcular con datos tecleados (sin pacientes).</div>
       <button id="ir-manual" class="btn">Cálculo con datos tecleados</button>
     </div>
-    <div class="suave" style="padding:0 4px">Versión 13-12-2026 13:30 (iris azul y reflejo rojo coaxial). Los datos de pacientes solo se descifran en este teléfono y solo mientras la app está abierta.</div>
+    <div class="suave" style="padding:0 4px">Versión 13-12-2026 14:00 (ojo durante la faco con instrumentos). Los datos de pacientes solo se descifran en este teléfono y solo mientras la app está abierta.</div>
   </div>
 </section>
 
@@ -595,35 +595,63 @@ function dibujar(r, ojo) {
   const medio = mm => (mm / (11.5 / 2)) * 180 / Math.PI / 2;
   const rInc = dist => R + 6 - (dist || 0) * 14;
   let s = `<svg viewBox="-20 -20 440 458" width="100%" role="img" aria-label="Córnea del ${ojo === "OD" ? "ojo derecho" : "ojo izquierdo"} con orientación fija (superior abajo) y silla del cirujano a ${dec(r.silla, 0)} grados: incisión principal a ${dec(r.planificada.grados, 0)} grados">`;
-  s += `<circle cx="${C}" cy="${C}" r="${R}" fill="#16202A" stroke="#C8D1DA" stroke-width="2"/>`;
-  // Segmento anterior a escala (limbo 11,5 mm = R; Dr., 13-12-2026), como con la luz coaxial del microscopio: iris
-  // azul dilatado que llena la córnea hasta el limbo, pupila de 8 mm con el reflejo rojo-anaranjado de fondo, núcleo
-  // translúcido, capsulorrexis continua de 5,5 mm (borde festoneado claro) y surco central en el meridiano de la herida.
-  { const mm = R / 5.75, rP = 4 * mm, rX = 2.75 * mm, ang = -((r.planificada.grados + giro) % 360);
+  // Ojo durante la faco, como el dibujo de referencia del Dr. (13-12-2026), a escala (limbo 11,5 mm = R): esclera
+  // clara con vasos finos, iris gris azulado dilatado con fibras, reflejo corneal, pupila de 8 mm con el fulgor
+  // anaranjado de la luz coaxial, núcleo, capsulorrexis de 5,5 mm, surco central esculpido en el meridiano de la
+  // herida, punta de faco entrando por la herida principal y chopper por la paracentesis.
+  const mm = R / 5.75;
+  { const rP = 4 * mm, rX = 2.75 * mm, ang = -((r.planificada.grados + giro) % 360);
+    let semilla = 7; const az = () => (semilla = (semilla * 16807) % 2147483647) / 2147483647;   // pseudoazar fijo
     s += `<defs>
-      <radialGradient id="iris" cx="50%" cy="50%" r="50%"><stop offset=".55" stop-color="#1E3F66"/><stop offset=".72" stop-color="#2F6299"/>
-        <stop offset=".9" stop-color="#3B76B3"/><stop offset="1" stop-color="#1B3554"/></radialGradient>
-      <radialGradient id="reflejo" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#FF9A4A"/><stop offset=".55" stop-color="#F26A2A"/>
-        <stop offset=".9" stop-color="#D2481C"/><stop offset="1" stop-color="#A8341A"/></radialGradient>
-      <radialGradient id="nucleo" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#FFC27A" stop-opacity=".55"/>
-        <stop offset=".7" stop-color="#F59A4E" stop-opacity=".3"/><stop offset="1" stop-color="#F59A4E" stop-opacity="0"/></radialGradient>
-      <linearGradient id="surco" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFD9A8"/><stop offset=".22" stop-color="#C2401A"/>
-        <stop offset=".78" stop-color="#C2401A"/><stop offset="1" stop-color="#FFD9A8"/></linearGradient></defs>`;
-    s += `<circle cx="${C}" cy="${C}" r="${R - 1}" fill="url(#iris)"/>`;                                           // iris
-    let fib = "";                                                                                                  // fibras radiales
-    for (let k = 0; k < 120; k++) { const a = k * 3 * Math.PI / 180, r1 = rP + 2 + (k % 3) * 2, r2 = R - 4 - (k % 2) * 6;
-      fib += `M${(C + r1 * Math.cos(a)).toFixed(1)} ${(C + r1 * Math.sin(a)).toFixed(1)}L${(C + r2 * Math.cos(a)).toFixed(1)} ${(C + r2 * Math.sin(a)).toFixed(1)}`; }
-    s += `<path d="${fib}" stroke="#9CC4EC" stroke-width=".8" opacity=".35"/>`;
-    s += `<circle cx="${C}" cy="${C}" r="${(rP + 9).toFixed(1)}" fill="none" stroke="#5F93C9" stroke-width="2" opacity=".55" stroke-dasharray="3 2"/>`; // collarete
-    s += `<circle cx="${C}" cy="${C}" r="${rP.toFixed(1)}" fill="url(#reflejo)" stroke="#2A1A12" stroke-width="2.5"/>`; // pupila: reflejo rojo
-    s += `<circle cx="${C}" cy="${C}" r="${(3.4 * mm).toFixed(1)}" fill="url(#nucleo)"/>`;                         // núcleo translúcido
-    let rx = "";                                                                                                   // rrexis festoneada
-    for (let k = 0; k <= 180; k++) { const a = k * 2 * Math.PI / 180, rr = rX + 1.6 * Math.sin(k * 2 * Math.PI / 6);
-      rx += `${k ? "L" : "M"}${(C + rr * Math.cos(a)).toFixed(1)} ${(C + rr * Math.sin(a)).toFixed(1)}`; }
-    s += `<path d="${rx}Z" fill="none" stroke="#FFF1DC" stroke-width="1.6" opacity=".9"/>`;
-    const lS = 2.4 * mm, aS = 0.7 * mm;                                                                           // surco ~4,8 × 1,4 mm
-    s += `<rect x="${(C - lS).toFixed(1)}" y="${(C - aS).toFixed(1)}" width="${(2 * lS).toFixed(1)}" height="${(2 * aS).toFixed(1)}" rx="${aS.toFixed(1)}"
-      fill="url(#surco)" stroke="#FFE2BE" stroke-width="1" opacity=".95" transform="rotate(${ang.toFixed(1)} ${C} ${C})"/>`; }
+      <radialGradient id="esclera" cx="50%" cy="50%" r="50%"><stop offset=".8" stop-color="#E6E1D8"/><stop offset=".93" stop-color="#D9D3C8"/>
+        <stop offset="1" stop-color="#D9D3C8" stop-opacity="0"/></radialGradient>
+      <radialGradient id="iris" cx="50%" cy="50%" r="50%"><stop offset=".6" stop-color="#7F9CBB"/><stop offset=".8" stop-color="#9DB5CE"/>
+        <stop offset=".95" stop-color="#7894B3"/><stop offset="1" stop-color="#4F6C8E"/></radialGradient>
+      <radialGradient id="reflejo" cx="45%" cy="45%" r="55%"><stop offset="0" stop-color="#F7B98C"/><stop offset=".7" stop-color="#EE9F6C"/>
+        <stop offset="1" stop-color="#D9824E"/></radialGradient>
+      <radialGradient id="nucleo" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#D98A55" stop-opacity=".75"/>
+        <stop offset=".8" stop-color="#E0915C" stop-opacity=".45"/><stop offset="1" stop-color="#E0915C" stop-opacity="0"/></radialGradient>
+      <linearGradient id="surco" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#C9824F"/><stop offset=".2" stop-color="#7A3E1F"/>
+        <stop offset=".8" stop-color="#6B3519"/><stop offset="1" stop-color="#C9824F"/></linearGradient>
+      <linearGradient id="funda" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#F4F6F8"/><stop offset=".75" stop-color="#E9EDF1"/>
+        <stop offset="1" stop-color="#E9EDF1" stop-opacity="0"/></linearGradient>
+      <linearGradient id="metal" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#A9B3BD"/><stop offset=".45" stop-color="#F4F7FA"/>
+        <stop offset="1" stop-color="#8E99A5"/></linearGradient></defs>`;
+    s += `<circle cx="${C}" cy="${C}" r="${R + 30}" fill="url(#esclera)"/>`;                                      // esclera
+    let vas = "";                                                                                                  // vasos finos
+    for (let k = 0; k < 16; k++) { const a0 = az() * 2 * Math.PI, r1 = R + 26, r2 = R + 4 + az() * 6, cv = (az() - .5) * .25;
+      vas += `M${(C + r1 * Math.cos(a0)).toFixed(1)} ${(C + r1 * Math.sin(a0)).toFixed(1)}Q${(C + (r1 + r2) / 2 * Math.cos(a0 + cv)).toFixed(1)} ${(C + (r1 + r2) / 2 * Math.sin(a0 + cv)).toFixed(1)} ${(C + r2 * Math.cos(a0 + cv / 2)).toFixed(1)} ${(C + r2 * Math.sin(a0 + cv / 2)).toFixed(1)}`; }
+    s += `<path d="${vas}" fill="none" stroke="#C99A92" stroke-width=".9" opacity=".7"/>`;
+    s += `<circle cx="${C}" cy="${C}" r="${R}" fill="url(#iris)" stroke="#5D7898" stroke-width="2"/>`;            // iris
+    let fib = "", fib2 = "";                                                                                       // fibras del estroma
+    for (let k = 0; k < 220; k++) { const a = (k / 220) * 2 * Math.PI + (az() - .5) * .02, r1 = rP + 1 + az() * 10, r2 = R - 2 - az() * 22, cv = (az() - .5) * .06;
+      const d = `M${(C + r1 * Math.cos(a)).toFixed(1)} ${(C + r1 * Math.sin(a)).toFixed(1)}Q${(C + (r1 + r2) / 2 * Math.cos(a + cv)).toFixed(1)} ${(C + (r1 + r2) / 2 * Math.sin(a + cv)).toFixed(1)} ${(C + r2 * Math.cos(a)).toFixed(1)} ${(C + r2 * Math.sin(a)).toFixed(1)}`;
+      if (k % 2) fib += d; else fib2 += d; }
+    s += `<path d="${fib}" fill="none" stroke="#E4EDF6" stroke-width=".7" opacity=".55"/><path d="${fib2}" fill="none" stroke="#56718F" stroke-width=".7" opacity=".45"/>`;
+    s += `<circle cx="${C}" cy="${C}" r="${(rP + 8).toFixed(1)}" fill="none" stroke="#6E8AAA" stroke-width="2.5" opacity=".5"/>`;    // collarete
+    s += `<circle cx="${C}" cy="${C}" r="${rP.toFixed(1)}" fill="url(#reflejo)" stroke="#6A5A55" stroke-width="1.5"/>`;  // pupila
+    s += `<circle cx="${C}" cy="${C}" r="${(3.3 * mm).toFixed(1)}" fill="url(#nucleo)"/>`;                                 // núcleo
+    s += `<circle cx="${C}" cy="${C}" r="${rX.toFixed(1)}" fill="none" stroke="#FBE1CC" stroke-width="1.4" opacity=".85"/>`; // rrexis
+    const lS = 2.4 * mm, aS = 0.7 * mm;                                                                                   // surco
+    let man = "";
+    for (let k = 0; k < 6; k++) man += `<ellipse cx="${(C - lS * .8 + az() * lS * 1.6).toFixed(1)}" cy="${(C + (az() - .5) * aS).toFixed(1)}" rx="${(2 + az() * 3).toFixed(1)}" ry="${(1.5 + az() * 2).toFixed(1)}" fill="#4A230F" opacity=".55"/>`;
+    s += `<g transform="rotate(${ang.toFixed(1)} ${C} ${C})"><rect x="${(C - lS).toFixed(1)}" y="${(C - aS).toFixed(1)}" width="${(2 * lS).toFixed(1)}" height="${(2 * aS).toFixed(1)}" rx="${(aS * .8).toFixed(1)}"
+      fill="url(#surco)" stroke="#5A2C14" stroke-width="1"/>${man}</g>`;
+    s += `<path d="M${C - 62} ${C - 92} q30 -16 62 -14" fill="none" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round" opacity=".35"/>
+      <path d="M${C - 72} ${C - 76} q22 -12 46 -12" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" opacity=".28"/>`; } // reflejo corneal
+  // instrumentos: punta de faco por la herida principal (punta en el extremo distal del surco) y chopper por la
+  // paracentesis; se dibujan bajo las zonas y las incisiones para que estas sigan viéndose, y acaban antes de los rótulos de grados
+  { const g = r.planificada.grados, rot = -((g + giro) % 360), fin = R + 34;
+    s += `<g transform="translate(${C} ${C}) rotate(${rot.toFixed(1)})" opacity=".95">
+      <rect x="${(1.0 * mm).toFixed(1)}" y="${(-0.8 * mm).toFixed(1)}" width="${(fin - 1.0 * mm).toFixed(1)}" height="${(1.6 * mm).toFixed(1)}" rx="${(0.5 * mm).toFixed(1)}" fill="url(#funda)" stroke="#8C99A6" stroke-width="1"/>
+      <rect x="${(-1.2 * mm).toFixed(1)}" y="${(-0.42 * mm).toFixed(1)}" width="${(2.4 * mm).toFixed(1)}" height="${(0.84 * mm).toFixed(1)}" rx="2" fill="url(#metal)" stroke="#6B7783" stroke-width="1"/>
+      <ellipse cx="${(-1.2 * mm).toFixed(1)}" cy="0" rx="${(0.18 * mm).toFixed(1)}" ry="${(0.4 * mm).toFixed(1)}" fill="#4A5560"/></g>`; }
+  { const pg = r.paracentesis.grados, [xo, yo] = pt(pg, R + 34), [xl, yl] = pt(pg, R - 2);
+    const ta = (pg + giro) * Math.PI / 180, xt = C + 1.3 * mm * Math.cos(ta), yt = C - 1.3 * mm * Math.sin(ta);
+    const ux = (xt - xl), uy = (yt - yl), n = Math.hypot(ux, uy) || 1, hx = -uy / n * 0.7 * mm, hy = ux / n * 0.7 * mm;
+    const d = `M${xo.toFixed(1)} ${yo.toFixed(1)}L${xl.toFixed(1)} ${yl.toFixed(1)}L${xt.toFixed(1)} ${yt.toFixed(1)}l${hx.toFixed(1)} ${hy.toFixed(1)}`;
+    s += `<path d="${d}" fill="none" stroke="#3A4450" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" opacity=".8"/>
+      <path d="${d}" fill="none" stroke="#E3E8ED" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>`; }
   for (const [a, b] of r.dibujo.sectores || []) s += `<path d="${arco(a, b, R + 22)}" fill="none" stroke="#1F3B2C" stroke-width="10"/>`;
   for (const [a, b] of r.dibujo.fronteriza || []) s += `<path d="${arco(a - 1, b + 1, R + 10)}" fill="none" stroke="#F29CB8" stroke-width="7" opacity=".85"/>`;
   for (const [a, b] of r.dibujo.equivalente || []) s += `<path d="${arco(a - 1, b + 1, R + 10)}" fill="none" stroke="#4FD1C5" stroke-width="7"/>`;
@@ -634,7 +662,7 @@ function dibujar(r, ojo) {
     const [x, y] = pt(g, R - 30); s += `<text x="${x.toFixed(1)}" y="${(y + 5).toFixed(1)}" text-anchor="middle" font-size="13" font-weight="600" fill="#C8D1DA" stroke="#0F1419" stroke-width="3" paint-order="stroke">${t}</text>`;
   });
   const linea = (g, rr, col, w, dash) => { const [x1, y1] = pt(g, rr), [x2, y2] = pt(g + 180, rr);
-    return `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${col}" stroke-width="${w}" ${dash ? `stroke-dasharray="${dash}"` : ""}/>`; };
+    return `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="#0F1419" stroke-width="${w + 2.4}" opacity=".55"/><line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${col}" stroke-width="${w}" ${dash ? `stroke-dasharray="${dash}"` : ""}/>`; };
   s += linea(r.dibujo.act_eje, R - 4, "#7CC4FF", 2.4, "8 6");
   if (r.planificada.residual_3m_D > 0.01) s += linea(r.dibujo.residual_eje, R - 40, "#8FD6A4", 1.8, "4 5");
   const pl = r.planificada, rec = r.recomendada;
@@ -643,10 +671,13 @@ function dibujar(r, ojo) {
     s += `<path d="${arco(rec.grados - m, rec.grados + m, rInc(rec.distancia_limbo_mm))}" fill="none" stroke="#FF6B5B" stroke-width="12" stroke-dasharray="4 4" opacity=".8"/>`;
   }
   const m = medio(pl.anchura_mm);
+  s += `<path d="${arco(pl.grados - m, pl.grados + m, rInc(pl.distancia_limbo_mm))}" fill="none" stroke="#0F1419" stroke-width="18" stroke-linecap="round" opacity=".7"/>`;
   s += `<path d="${arco(pl.grados - m, pl.grados + m, rInc(pl.distancia_limbo_mm))}" fill="none" stroke="#F5B84B" stroke-width="14" stroke-linecap="round"/>`;
   if (pl.occi_grados !== null && pl.occi_grados !== undefined)
-    s += `<path d="${arco(pl.occi_grados - m, pl.occi_grados + m, rInc(pl.distancia_limbo_mm))}" fill="none" stroke="#F97316" stroke-width="12" stroke-linecap="round"/>`;
+    s += `<path d="${arco(pl.occi_grados - m, pl.occi_grados + m, rInc(pl.distancia_limbo_mm))}" fill="none" stroke="#0F1419" stroke-width="16" stroke-linecap="round" opacity=".7"/>`
+       + `<path d="${arco(pl.occi_grados - m, pl.occi_grados + m, rInc(pl.distancia_limbo_mm))}" fill="none" stroke="#F97316" stroke-width="12" stroke-linecap="round"/>`;
   const pc = r.paracentesis, mp = medio(Math.max(pc.anchura_mm, 0.6));
+  s += `<path d="${arco(pc.grados - mp, pc.grados + mp, R + 2)}" fill="none" stroke="#0F1419" stroke-width="13" stroke-linecap="round" opacity=".7"/>`;
   s += `<path d="${arco(pc.grados - mp, pc.grados + mp, R + 2)}" fill="none" stroke="#F2F4F6" stroke-width="9" stroke-linecap="round"/>`;
   { const [x, y] = pt(pc.grados, R - 24); s += `<text x="${x.toFixed(1)}" y="${(y + 4).toFixed(1)}" text-anchor="middle" font-size="12" fill="#F2F4F6" stroke="#0F1419" stroke-width="3" paint-order="stroke">PC ${dec(pc.grados, 0)}°</text>`; }
   // icono de la silla del cirujano (vista cenital: asiento y respaldo hacia fuera) en su posición; la vista no gira
