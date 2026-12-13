@@ -127,7 +127,7 @@ svg text{font-family:-apple-system,system-ui,sans-serif}
       <div class="suave">Calcular con datos tecleados (sin pacientes).</div>
       <button id="ir-manual" class="btn">Cálculo con datos tecleados</button>
     </div>
-    <div class="suave" style="padding:0 4px">Versión 13-12-2026 15:00 (arrastre al limbo, sin «A medida»). Los datos de pacientes solo se descifran en este teléfono y solo mientras la app está abierta.</div>
+    <div class="suave" style="padding:0 4px">Versión 13-12-2026 15:30 (pestaña «Personalizada»). Los datos de pacientes solo se descifran en este teléfono y solo mientras la app está abierta.</div>
   </div>
 </section>
 
@@ -496,8 +496,10 @@ function pintarIncision() {
   $("in-avisos").innerHTML = (r.avisos || []).filter(a => a.nivel === "rojo" || a.nivel === "amarillo")
     .map(a => `<div class="aviso ${a.nivel}">${esc(a.texto)}</div>`).join("")
     + (r.consejo ? `<div class="aviso ${({desaconseja: "rojo", aconseja: "verde"})[r.consejo.tipo] || "gris"}">📈 ${esc(r.consejo.texto)}</div>` : "");
-  const ce = (S.prueba[p.id] || {}).eleccion;            // «Recomendada» solo se marca si no hay nada movido a mano
-  document.querySelectorAll("#modo button").forEach(b => b.classList.toggle("si", b.dataset.modo === S.modo && !(S.modo === "rec" && ce)));
+  const ce = (S.prueba[p.id] || {}).eleccion;            // con cambios a mano la pestaña pasa a «Personalizada» (Dr., 13-12-2026)
+  const bRec = document.querySelector('#modo button[data-modo="rec"]');
+  bRec.textContent = ce ? "👆 Personalizada" : "★ Recomendada";
+  document.querySelectorAll("#modo button").forEach(b => b.classList.toggle("si", b.dataset.modo === S.modo));
   pintarPanel();
   const sillas = [null].concat((cfgActual().posiciones_silla || [0, 45, 60, 90, 120, 135, 180]).map(Number));
   const actual = (S.prueba[p.id] || {}).silla !== undefined ? S.prueba[p.id].silla : (p.incision_datos || {}).silla_grados ?? null;
@@ -510,7 +512,8 @@ function pintarIncision() {
 document.querySelectorAll("#modo button").forEach(b => b.onclick = () => {
   S.modo = b.dataset.modo;
   const c = S.prueba[S.pac.id];
-  if (S.modo === "rec") { c.eleccion = null; recalcular(); return; }       // vuelve a la recomendada
+  // «★ Recomendada» / «Personalizada» solo muestra la incisión actual; se vuelve a la recomendada con su botón
+  if (S.modo === "rec" && !c.eleccion) { recalcular(); return; }
   pintarIncision();
 });
 function mismaIncision(a, b) {
@@ -525,7 +528,7 @@ function pintarPanel() {
   const dist = d => (d > 0 ? "+" : "") + dec(d ?? 0) + " mm";
   let html = "";
   if (S.modo === "alt") html += `<div id="alt-lista" style="display:flex;flex-direction:column;gap:8px"></div>`;
-  else html += `<div class="suave">${e ? `👆 Movida a mano: ${dec(pl.anchura_mm, 1)} mm a ${dec(pl.grados, 0)}°, ${dist(pl.distancia_limbo_mm)} del limbo · residual ${dec(pl.residual_3m_D)} D. «★ Recomendada» la devuelve a ${dec(rec.anchura_mm, 1)} mm a ${dec(rec.grados, 0)}°.`
+  else html += `<div class="suave">${e ? `👆 Movida a mano: ${dec(pl.anchura_mm, 1)} mm a ${dec(pl.grados, 0)}°, ${dist(pl.distancia_limbo_mm)} del limbo · residual ${dec(pl.residual_3m_D)} D.</div><button id="volver-rec" class="btn">★ Volver a la recomendada (${dec(rec.anchura_mm, 1)} mm a ${dec(rec.grados, 0)}°)</button><div style="display:none">`
       : `Recomendada por el cálculo: ${dec(rec.anchura_mm, 1)} mm a ${dec(rec.grados, 0)}°, ${dist(rec.distancia_limbo_mm)} del limbo · residual ${dec(rec.residual_3m_D)} D.${r.eleccion_ficha ? " La ficha tenía otra elegida: al confirmar se vuelve a la recomendada." : ""}`}</div>`;
   const pcMano = e && typeof e.paracentesis_grados === "number";
   html += `<div class="rejilla" style="gap:8px">
@@ -559,6 +562,7 @@ function pintarPanel() {
   $("a-").onclick = cambia(x => x.anchura_mm = Math.max(amin, Math.round((x.anchura_mm - 0.2) * 10) / 10));
   $("a+").onclick = cambia(x => x.anchura_mm = Math.min(amax, Math.round((x.anchura_mm + 0.2) * 10) / 10));
   $("occi").onclick = cambia(x => x.occi = !x.occi);
+  if ($("volver-rec")) $("volver-rec").onclick = () => { c.eleccion = null; S.modo = "rec"; recalcular(); };
   if (pcMano) $("pc-auto").onclick = cambia(x => delete x.paracentesis_grados);
 }
 
