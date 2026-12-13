@@ -127,7 +127,7 @@ svg text{font-family:-apple-system,system-ui,sans-serif}
       <div class="suave">Calcular con datos tecleados (sin pacientes).</div>
       <button id="ir-manual" class="btn">Cálculo con datos tecleados</button>
     </div>
-    <div class="suave" style="padding:0 4px">Versión 13-12-2026 14:00 (ojo durante la faco con instrumentos). Los datos de pacientes solo se descifran en este teléfono y solo mientras la app está abierta.</div>
+    <div class="suave" style="padding:0 4px">Versión 13-12-2026 15:00 (arrastre al limbo, sin «A medida»). Los datos de pacientes solo se descifran en este teléfono y solo mientras la app está abierta.</div>
   </div>
 </section>
 
@@ -164,8 +164,8 @@ svg text{font-family:-apple-system,system-ui,sans-serif}
   <div style="display:flex;gap:12px;justify-content:center;font-size:14px;color:var(--claro);padding:2px 12px 0;flex-wrap:wrap">
     <span><span style="color:var(--turquesa)">■</span> equivalente ±0,25 D</span>
     <span><span style="color:var(--rosa)">■</span> fronteriza 0,50 D</span>
-    <span><span style="color:#64748B">■</span> silla</span>
-    <span>✋ arrastre herida, paracentesis y silla</span>
+    <span><span style="color:#8E949A">■</span> zona permitida</span>
+    <span>👆 arrastre herida, paracentesis y silla</span>
   </div>
   </div>
   <div class="cuerpo" style="gap:10px">
@@ -176,7 +176,7 @@ svg text{font-family:-apple-system,system-ui,sans-serif}
     </div>
     <div id="in-avisos"></div>
     <div class="seg" id="modo">
-      <button data-modo="rec" class="si">★ Recomendada</button><button data-modo="alt">Alternativas</button><button data-modo="med">A medida</button>
+      <button data-modo="rec" class="si">★ Recomendada</button><button data-modo="alt">Alternativas</button>
     </div>
     <div id="panel-modo" style="display:flex;flex-direction:column;gap:8px"></div>
     <div style="display:flex;flex-direction:column;gap:6px">
@@ -470,7 +470,7 @@ $("ir-incision").onclick = () => {
   const p = S.pac;
   if (!S.prueba[p.id]) S.prueba[p.id] = S.cambios[p.id] ? JSON.parse(JSON.stringify(S.cambios[p.id])) : {};
   const c = S.prueba[p.id];
-  S.modo = c.eleccion ? "med" : "rec";
+  S.modo = "rec";
   recalcular();
   ir("incision");
 };
@@ -496,7 +496,8 @@ function pintarIncision() {
   $("in-avisos").innerHTML = (r.avisos || []).filter(a => a.nivel === "rojo" || a.nivel === "amarillo")
     .map(a => `<div class="aviso ${a.nivel}">${esc(a.texto)}</div>`).join("")
     + (r.consejo ? `<div class="aviso ${({desaconseja: "rojo", aconseja: "verde"})[r.consejo.tipo] || "gris"}">📈 ${esc(r.consejo.texto)}</div>` : "");
-  document.querySelectorAll("#modo button").forEach(b => b.classList.toggle("si", b.dataset.modo === S.modo));
+  const ce = (S.prueba[p.id] || {}).eleccion;            // «Recomendada» solo se marca si no hay nada movido a mano
+  document.querySelectorAll("#modo button").forEach(b => b.classList.toggle("si", b.dataset.modo === S.modo && !(S.modo === "rec" && ce)));
   pintarPanel();
   const sillas = [null].concat((cfgActual().posiciones_silla || [0, 45, 60, 90, 120, 135, 180]).map(Number));
   const actual = (S.prueba[p.id] || {}).silla !== undefined ? S.prueba[p.id].silla : (p.incision_datos || {}).silla_grados ?? null;
@@ -509,13 +510,7 @@ function pintarIncision() {
 document.querySelectorAll("#modo button").forEach(b => b.onclick = () => {
   S.modo = b.dataset.modo;
   const c = S.prueba[S.pac.id];
-  if (S.modo === "rec") { c.eleccion = null; recalcular(); return; }
-  if (S.modo === "med" && !c.eleccion) {
-    const pl = S.res.planificada;
-    c.eleccion = {grados: pl.grados, anchura_mm: pl.anchura_mm, occi: pl.occi_grados !== null && pl.occi_grados !== undefined,
-                  distancia_limbo_mm: pl.distancia_limbo_mm};
-    recalcular(); return;
-  }
+  if (S.modo === "rec") { c.eleccion = null; recalcular(); return; }       // vuelve a la recomendada
   pintarIncision();
 });
 function mismaIncision(a, b) {
@@ -523,12 +518,23 @@ function mismaIncision(a, b) {
          ((a.occi_grados ?? null) === null) === ((b.occi_grados ?? null) === null);
 }
 function pintarPanel() {
-  const c = S.prueba[S.pac.id], r = S.res, panel = $("panel-modo");
-  if (S.modo === "rec") {
-    const rec = r.recomendada;
-    panel.innerHTML = `<div class="suave">Recomendada por el cálculo: ${dec(rec.anchura_mm, 1)} mm a ${dec(rec.grados, 0)}° · residual ${dec(rec.residual_3m_D)} D.${r.eleccion_ficha ? " La ficha tenía otra elegida: al confirmar se vuelve a la recomendada." : ""} Arrastrar la herida o la paracentesis en el dibujo pasa a «A medida».</div>`;
-    return;
-  }
+  // Sin pantalla «A medida» (Dr., 13-12-2026): posición, distancia al limbo, paracentesis y silla se arrastran en el
+  // dibujo; aquí quedan solo la anchura y la opuesta, que no se pueden arrastrar.
+  const c = S.prueba[S.pac.id], r = S.res, panel = $("panel-modo"), pl = r.planificada, rec = r.recomendada;
+  const e = c.eleccion, cfg = cfgActual(), [amin, amax] = cfg.anchura_libre_mm || [1.8, 3.2];
+  const dist = d => (d > 0 ? "+" : "") + dec(d ?? 0) + " mm";
+  let html = "";
+  if (S.modo === "alt") html += `<div id="alt-lista" style="display:flex;flex-direction:column;gap:8px"></div>`;
+  else html += `<div class="suave">${e ? `👆 Movida a mano: ${dec(pl.anchura_mm, 1)} mm a ${dec(pl.grados, 0)}°, ${dist(pl.distancia_limbo_mm)} del limbo · residual ${dec(pl.residual_3m_D)} D. «★ Recomendada» la devuelve a ${dec(rec.anchura_mm, 1)} mm a ${dec(rec.grados, 0)}°.`
+      : `Recomendada por el cálculo: ${dec(rec.anchura_mm, 1)} mm a ${dec(rec.grados, 0)}°, ${dist(rec.distancia_limbo_mm)} del limbo · residual ${dec(rec.residual_3m_D)} D.${r.eleccion_ficha ? " La ficha tenía otra elegida: al confirmar se vuelve a la recomendada." : ""}`}</div>`;
+  const pcMano = e && typeof e.paracentesis_grados === "number";
+  html += `<div class="rejilla" style="gap:8px">
+     <div class="ajuste"><div class="n"><span>Anchura</span><span>${dec(pl.anchura_mm, 1)} mm</span></div>
+       <div style="display:flex;gap:4px"><button class="mm" id="a-" aria-label="Reducir anchura">−</button><button class="mm" id="a+" aria-label="Aumentar anchura">+</button></div></div>
+     <button id="occi" class="btn" style="min-height:56px">${pl.occi_grados !== null && pl.occi_grados !== undefined ? "Con opuesta ✓" : "Sin opuesta"}</button></div>
+     ${pcMano ? `<button id="pc-auto" class="btn">Paracentesis automática (ahora ${dec(r.paracentesis.grados, 0)}° a mano)</button>` : ""}
+     <div class="suave">👆 Arrastre en el dibujo: la herida alrededor (pasos de 5°) y hacia dentro o fuera del limbo (−1 a +1 mm, pasos de 0,5 mm; − escleral, + córnea clara), la paracentesis y la silla.</div>`;
+  panel.innerHTML = html;
   if (S.modo === "alt") {
     const vistas = [], lista = [];
     for (const k of r.candidatas || []) {
@@ -536,55 +542,31 @@ function pintarPanel() {
       vistas.push(k); lista.push(k);
       if (lista.length >= 8) break;
     }
-    panel.innerHTML = "";
     lista.forEach(k => {
       const b = document.createElement("button");
-      const si = mismaIncision(k, r.planificada);
-      b.className = "alt" + (si ? " si" : "");
+      b.className = "alt" + (mismaIncision(k, pl) ? " si" : "");
       const occi = k.occi_grados !== null && k.occi_grados !== undefined ? " + opuesta" : "";
-      b.innerHTML = `<span>${mismaIncision(k, r.recomendada) ? "★ " : ""}${dec(k.anchura_mm, 1)} mm · ${dec(k.grados, 0)}° (h ${k.hora})${occi}</span><span style="color:var(--verde);font-weight:700">${dec(k.residual_3m_D)} D</span>`;
+      b.innerHTML = `<span>${mismaIncision(k, rec) ? "★ " : ""}${dec(k.anchura_mm, 1)} mm · ${dec(k.grados, 0)}° (h ${k.hora})${occi}</span><span style="color:var(--verde);font-weight:700">${dec(k.residual_3m_D)} D</span>`;
       b.onclick = () => {
-        c.eleccion = mismaIncision(k, r.recomendada) ? null : {grados: k.grados, anchura_mm: k.anchura_mm,
+        c.eleccion = mismaIncision(k, rec) ? null : {grados: k.grados, anchura_mm: k.anchura_mm,
           occi: k.occi_grados !== null && k.occi_grados !== undefined, distancia_limbo_mm: k.distancia_limbo_mm};
         recalcular();
       };
-      panel.appendChild(b);
+      $("alt-lista").appendChild(b);
     });
-    return;
   }
-  const e = c.eleccion, cfg = cfgActual();
-  const [amin, amax] = cfg.anchura_libre_mm || [1.8, 3.2];
-  const [dmin, dmax] = ((cfg.ubicacion || {}).limites_mm) || [-1, 1];
-  const dpaso = ((cfg.ubicacion || {}).paso_mm) || 0.25;
-  const ajuste = (id, rot, val, menos, mas) => `<div class="ajuste"><div class="n"><span>${rot}</span><span>${val}</span></div>
-     <div style="display:flex;gap:4px"><button class="mm" id="${id}-" aria-label="${menos}">−</button><button class="mm" id="${id}+" aria-label="${mas}">+</button></div></div>`;
-  const dist = e.distancia_limbo_mm ?? 0;
-  panel.innerHTML = `<div class="rejilla" style="gap:8px">
-     ${ajuste("g", "Posición", dec(e.grados, 0) + "°", "Menos grados", "Más grados")}
-     ${ajuste("a", "Anchura", dec(e.anchura_mm, 1) + " mm", "Reducir anchura", "Aumentar anchura")}
-     ${ajuste("d", "Al limbo", (dist > 0 ? "+" : "") + dec(dist) + " mm", "Hacia esclera", "Hacia córnea clara")}
-     <button id="occi" class="btn" style="min-height:56px">${e.occi ? "Con opuesta ✓" : "Sin opuesta"}</button>
-     ${ajuste("p", "Paracentesis", dec(r.paracentesis.grados, 0) + "°" + (typeof e.paracentesis_grados === "number" ? " ✋" : " auto"), "Menos grados", "Más grados")}
-     <button id="pc-auto" class="btn" style="min-height:56px" ${typeof e.paracentesis_grados === "number" ? "" : "disabled"}>Paracentesis automática</button></div>
-     <div class="suave">✋ Arrastre en el dibujo la herida, la paracentesis y la silla (pasos de 5°). Anchura de ${dec(amin, 1)} a ${dec(amax, 1)} mm; al limbo: − escleral, + córnea clara.</div>`;
-  const cambia = f => () => { f(); recalcular(); };
-  $("g-").onclick = cambia(() => e.grados = (e.grados - 5 + 360) % 360);
-  $("g+").onclick = cambia(() => e.grados = (e.grados + 5) % 360);
-  $("a-").onclick = cambia(() => e.anchura_mm = Math.max(amin, Math.round((e.anchura_mm - 0.2) * 10) / 10));
-  $("a+").onclick = cambia(() => e.anchura_mm = Math.min(amax, Math.round((e.anchura_mm + 0.2) * 10) / 10));
-  $("d-").onclick = cambia(() => e.distancia_limbo_mm = Math.max(dmin, Math.round(((e.distancia_limbo_mm ?? 0) - dpaso) * 100) / 100));
-  $("d+").onclick = cambia(() => e.distancia_limbo_mm = Math.min(dmax, Math.round(((e.distancia_limbo_mm ?? 0) + dpaso) * 100) / 100));
-  $("occi").onclick = cambia(() => e.occi = !e.occi);
-  const pcG = () => typeof e.paracentesis_grados === "number" ? e.paracentesis_grados : r.paracentesis.grados;
-  $("p-").onclick = cambia(() => e.paracentesis_grados = (Math.round(pcG() / 5) * 5 - 5 + 360) % 360);
-  $("p+").onclick = cambia(() => e.paracentesis_grados = (Math.round(pcG() / 5) * 5 + 5) % 360);
-  $("pc-auto").onclick = cambia(() => delete e.paracentesis_grados);
+  const cambia = f => () => { f(asegurarEleccion()); recalcular(); };
+  $("a-").onclick = cambia(x => x.anchura_mm = Math.max(amin, Math.round((x.anchura_mm - 0.2) * 10) / 10));
+  $("a+").onclick = cambia(x => x.anchura_mm = Math.min(amax, Math.round((x.anchura_mm + 0.2) * 10) / 10));
+  $("occi").onclick = cambia(x => x.occi = !x.occi);
+  if (pcMano) $("pc-auto").onclick = cambia(x => delete x.paracentesis_grados);
 }
 
 // Dibujo de la córnea con orientación FIJA (Dr., 13-12-2026): siempre como desde la silla a 90° (superior abajo); la
 // silla NO gira la vista: en el quirófano se mueve el cirujano con su silla, y el dibujo solo muestra el icono de la
 // silla en la posición elegida. Grados TABO; NASAL/TEMPORAL se invierten entre ojos. SVG propio (sin matplotlib).
-const GIRO = 180, DC = 200, DR = 140;            // giro fijo (= 270 − 90), centro y radio del limbo en el SVG
+const GIRO = 180, DC = 200, DR = 140;
+const rIncD = dist => DR + 6 - (dist || 0) * (DR / 5.75);   // radio de la herida según su distancia al limbo (a escala)            // giro fijo (= 270 − 90), centro y radio del limbo en el SVG
 function dibujar(r, ojo) {
   const C = DC, R = DR, giro = GIRO;
   const pt = (g, rr) => { const a = (g + giro) * Math.PI / 180; return [C + rr * Math.cos(a), C - rr * Math.sin(a)]; };
@@ -593,7 +575,7 @@ function dibujar(r, ojo) {
     return `M${x1.toFixed(1)} ${y1.toFixed(1)} A${rr} ${rr} 0 ${grande} 0 ${x2.toFixed(1)} ${y2.toFixed(1)}`;
   };
   const medio = mm => (mm / (11.5 / 2)) * 180 / Math.PI / 2;
-  const rInc = dist => R + 6 - (dist || 0) * 14;
+  const rInc = rIncD;
   let s = `<svg viewBox="-20 -20 440 458" width="100%" role="img" aria-label="Córnea del ${ojo === "OD" ? "ojo derecho" : "ojo izquierdo"} con orientación fija (superior abajo) y silla del cirujano a ${dec(r.silla, 0)} grados: incisión principal a ${dec(r.planificada.grados, 0)} grados">`;
   // Ojo durante la faco, como el dibujo de referencia del Dr. (13-12-2026), a escala (limbo 11,5 mm = R): esclera
   // clara con vasos finos, iris gris azulado dilatado con fibras, reflejo corneal, pupila de 8 mm con el fulgor
@@ -650,9 +632,10 @@ function dibujar(r, ojo) {
     const ta = (pg + giro) * Math.PI / 180, xt = C + 1.3 * mm * Math.cos(ta), yt = C - 1.3 * mm * Math.sin(ta);
     const ux = (xt - xl), uy = (yt - yl), n = Math.hypot(ux, uy) || 1, hx = -uy / n * 0.7 * mm, hy = ux / n * 0.7 * mm;
     const d = `M${xo.toFixed(1)} ${yo.toFixed(1)}L${xl.toFixed(1)} ${yl.toFixed(1)}L${xt.toFixed(1)} ${yt.toFixed(1)}l${hx.toFixed(1)} ${hy.toFixed(1)}`;
-    s += `<path d="${d}" fill="none" stroke="#3A4450" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" opacity=".8"/>
-      <path d="${d}" fill="none" stroke="#E3E8ED" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>`; }
-  for (const [a, b] of r.dibujo.sectores || []) s += `<path d="${arco(a, b, R + 22)}" fill="none" stroke="#1F3B2C" stroke-width="10"/>`;
+    s += `<path d="${d}" fill="none" stroke="#2E3742" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" opacity=".85"/>
+      <path d="${d}" fill="none" stroke="#B9C1C9" stroke-width="7.2" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="${d}" fill="none" stroke="#F3F6F9" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" opacity=".8"/>`; }
+  for (const [a, b] of r.dibujo.sectores || []) s += `<path d="${arco(a, b, R + 22)}" fill="none" stroke="#8E949A" stroke-width="10"/>`;   // zona permitida (gris, Dr. 13-12-2026)
   for (const [a, b] of r.dibujo.fronteriza || []) s += `<path d="${arco(a - 1, b + 1, R + 10)}" fill="none" stroke="#F29CB8" stroke-width="7" opacity=".85"/>`;
   for (const [a, b] of r.dibujo.equivalente || []) s += `<path d="${arco(a - 1, b + 1, R + 10)}" fill="none" stroke="#4FD1C5" stroke-width="7"/>`;
   for (let g = 0; g < 360; g += 30) { if (Math.abs(((g - r.silla + 540) % 360) - 180) < 14) continue;   // bajo la silla, no
@@ -693,9 +676,9 @@ function dibujar(r, ojo) {
 
 // ------------------------------------------------------------------ arrastre en el dibujo (Dr., 13-12-2026)
 // Se arrastran la herida principal, la paracentesis y la silla (dedo o ratón). Arrastrar la herida o la paracentesis
-// pasa a «A medida» (la paracentesis colocada a mano va en eleccion.paracentesis_grados, como en la app del PC);
+// la deja «movida a mano» (eleccion; la paracentesis colocada a mano va en eleccion.paracentesis_grados, como en la app del PC);
 // la silla se mueve en cualquier modo. Pasos de 5°. Mientras se arrastra solo se redibuja; al soltar, se recalcula.
-const ARR = {tipo: null, g: null, g0: null};
+const ARR = {tipo: null, g: null, g0: null, d: null, d0: null, rr0: null};
 const medioDib = mm => (mm / (11.5 / 2)) * 180 / Math.PI / 2;
 const difAng = (a, b) => Math.abs(((a - b) % 360 + 540) % 360 - 180);
 function polarDe(cx, cy) {                 // punto de pantalla → [grados TABO, radio] en el SVG
@@ -709,7 +692,7 @@ function polarDe(cx, cy) {                 // punto de pantalla → [grados TABO
 function objetivoEn(g, rr) {               // ¿qué hay bajo el dedo? (tolerancias generosas para el guante)
   const r = S.res; if (!r) return null;
   const pl = r.planificada, pc = r.paracentesis, opc = [];
-  const rI = DR + 6 - (pl.distancia_limbo_mm || 0) * 14;
+  const rI = rIncD(pl.distancia_limbo_mm);
   opc.push(["herida", difAng(g, pl.grados) / (medioDib(pl.anchura_mm) + 10) + Math.abs(rr - rI) / 30]);
   opc.push(["pc", difAng(g, pc.grados) / 12 + Math.abs(rr - (DR + 2)) / 30]);
   opc.push(["silla", difAng(g, r.silla) / 14 + Math.abs(rr - (DR + 50)) / 30]);
@@ -720,7 +703,7 @@ function vistaPrevia() {
   const r = JSON.parse(JSON.stringify(S.res)), c = S.prueba[S.pac.id] || {};
   if (ARR.tipo === "herida") {
     const d = ARR.g - r.planificada.grados;
-    r.planificada.grados = ARR.g; r.elegida = true;
+    r.planificada.grados = ARR.g; r.planificada.distancia_limbo_mm = ARR.d; r.elegida = true;
     if (r.planificada.occi_grados !== null && r.planificada.occi_grados !== undefined)
       r.planificada.occi_grados = (r.planificada.occi_grados + d + 360) % 360;
     if (!(c.eleccion && typeof c.eleccion.paracentesis_grados === "number"))
@@ -729,7 +712,7 @@ function vistaPrevia() {
   else if (ARR.tipo === "silla") r.silla = ARR.g;
   $("dibujo").innerHTML = dibujar(r, S.pac.ojo);
   const nom = {herida: "Herida principal", pc: "Paracentesis", silla: "Silla"}[ARR.tipo];
-  $("in-rotulo").textContent = `✋ ${nom}: ${dec(ARR.g, 0)}°`;
+  $("in-rotulo").textContent = `👆 ${nom}: ${dec(ARR.g, 0)}°` + (ARR.tipo === "herida" ? ` · ${ARR.d > 0 ? "+" : ""}${dec(ARR.d)} mm del limbo` : "");
 }
 function asegurarEleccion() {              // pasar a «A medida» partiendo de la incisión que se ve
   const c = S.prueba[S.pac.id];
@@ -738,7 +721,6 @@ function asegurarEleccion() {              // pasar a «A medida» partiendo de 
     c.eleccion = {grados: pl.grados, anchura_mm: pl.anchura_mm, occi: pl.occi_grados !== null && pl.occi_grados !== undefined,
                   distancia_limbo_mm: pl.distancia_limbo_mm};
   }
-  S.modo = "med";
   return c.eleccion;
 }
 function arrInicio(cx, cy) {
@@ -747,7 +729,7 @@ function arrInicio(cx, cy) {
   const tipo = objetivoEn(p[0], p[1]); if (!tipo) return false;
   ARR.tipo = tipo;
   ARR.g0 = tipo === "herida" ? S.res.planificada.grados : tipo === "pc" ? S.res.paracentesis.grados : S.res.silla;
-  ARR.g = ARR.g0;
+  ARR.g = ARR.g0; ARR.d0 = ARR.d = S.res.planificada.distancia_limbo_mm ?? 0; ARR.rr0 = p[1];
   $("dibujo").classList.add("arrastrando");
   return true;
 }
@@ -755,15 +737,21 @@ function arrMover(cx, cy) {
   if (!ARR.tipo) return;
   const p = polarDe(cx, cy); if (!p) return;
   const g = (Math.round(p[0] / 5) * 5) % 360;
-  if (g !== ARR.g) { ARR.g = g; vistaPrevia(); }
+  let d = ARR.d;
+  if (ARR.tipo === "herida") {          // radial: −1 a +1 mm en pasos de 0,5 (hacia el centro = córnea clara, +)
+    const [dmin, dmax] = ((cfgActual().ubicacion || {}).limites_mm) || [-1, 1];
+    const bruto = ARR.d0 + (ARR.rr0 - p[1]) / (DR / 5.75);
+    d = Math.abs(bruto - ARR.d0) < 0.25 ? ARR.d0 : Math.min(dmax, Math.max(dmin, Math.round(bruto * 2) / 2));
+  }
+  if (g !== ARR.g || d !== ARR.d) { ARR.g = g; ARR.d = d; vistaPrevia(); }
 }
 function arrFin() {
   if (!ARR.tipo) return;
-  const tipo = ARR.tipo, g = ARR.g, movido = difAng(g, ARR.g0) > 0.5;
+  const tipo = ARR.tipo, g = ARR.g, movido = difAng(g, ARR.g0) > 0.5 || ARR.d !== ARR.d0;
   ARR.tipo = null; $("dibujo").classList.remove("arrastrando");
   if (!movido) { pintarIncision(); return; }
   if (tipo === "silla") S.prueba[S.pac.id].silla = g;
-  else if (tipo === "herida") asegurarEleccion().grados = g;
+  else if (tipo === "herida") { const e = asegurarEleccion(); e.grados = g; e.distancia_limbo_mm = ARR.d; }
   else asegurarEleccion().paracentesis_grados = g;
   recalcular();
 }
